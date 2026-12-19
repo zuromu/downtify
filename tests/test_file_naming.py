@@ -37,6 +37,30 @@ def test_sanitize_file_name_falls_back_to_unknown(name):
     assert sanitize_file_name(name) == 'unknown'  # type: ignore[arg-type]
 
 
+def test_sanitize_file_name_fits_the_filesystem_limit():
+    """A name is capped at 255 *bytes*, not characters: the 228-character
+    album in Zalgo text is 448 bytes and no filesystem would take it."""
+
+    zalgo = 'Sęćtưmśempra' + '\u0301' * 200
+    assert len(zalgo) < 255 < len(zalgo.encode())
+
+    fitted = sanitize_file_name(zalgo)
+
+    assert len(fitted.encode()) <= 255
+    assert zalgo.startswith(fitted)
+
+
+def test_sanitize_file_name_cuts_between_characters():
+    """The cut never splits a multi-byte character (63 four-byte notes are
+    252 bytes; a 64th would make 256)."""
+
+    assert sanitize_file_name('🎵' * 100) == '🎵' * 63
+
+
+def test_sanitize_file_name_keeps_a_short_name_whole():
+    assert sanitize_file_name('Sólfar') == 'Sólfar'
+
+
 @pytest.mark.parametrize(
     'name',
     ['AC/DC', 'Some: Name', 'a|b', '*NSYNC', 'M.I.A.', '', None, ' x ', '???'],

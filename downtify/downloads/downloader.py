@@ -49,7 +49,11 @@ from downtify.downloads.log import (
     OUTCOME_FAILED,
     OUTCOME_SKIPPED,
 )
-from downtify.downloads.naming import sanitize_file_name
+from downtify.downloads.naming import (
+    MAX_NAME_BYTES,
+    fit_name,
+    sanitize_file_name,
+)
 from downtify.downloads.policy import DownloadPolicyBlocked
 from downtify.library import name_index as library_name_index
 from downtify.library import user_folders
@@ -120,6 +124,11 @@ from downtify.upgrade.audio_quality import (
 # excludes sidecars written next to the audio (.lrc, cover.jpg, .m3u) so a
 # leftover lyrics file can never stand in for a missing track.
 _AUDIO_EXTENSIONS = AUDIO_EXTENSIONS
+
+# Room left under a file stem for the extension a download appends
+# (``.opus``, ``.flac``, ``.m4a`` ...; the longest known is 5 bytes, yt-dlp
+# may pick another).
+_EXTENSION_ROOM_BYTES = 8
 
 
 def _has_audio_bytes(path: Path) -> bool:
@@ -1650,6 +1659,9 @@ class Downloader:
         suffix = str(song.get('_output_suffix') or '').strip()
         if suffix:
             parts[-1] = f'{parts[-1]} ({_sanitize(suffix)})'
+        # The last part is the file stem and the download appends its
+        # extension to it: keep the whole name inside the filesystem limit.
+        parts[-1] = fit_name(parts[-1], MAX_NAME_BYTES - _EXTENSION_ROOM_BYTES)
         return parts
 
     def _format_basename(self, song: dict[str, Any]) -> str:

@@ -168,6 +168,15 @@ def test_format_basename_sanitizes_values_before_splitting_subpaths(tmp_path):
     assert result == 'BadAlbum/FadeOut Live'
 
 
+def test_format_basename_leaves_room_for_the_audio_extension(tmp_path):
+    """The file stem is capped below the filesystem limit: the download
+    appends its extension (``.opus``) to it."""
+
+    d = _make(tmp_path)
+    result = d._format_basename({'name': 'x' * 400, 'artists': ['A']})
+    assert len((result + '.opus').encode()) <= 255
+
+
 def test_format_basename_bad_template_falls_back(tmp_path):
     d = _make(tmp_path, output_template='{nonexistent_key}')
     result = d._format_basename({'name': 'Song', 'artists': ['Artist']})
@@ -476,6 +485,42 @@ def test_album_subdir_keeps_unicode():
     assert Downloader._album_subdir({'album_name': 'Nocturne é'}) == (
         'Nocturne é'
     )
+
+
+def test_album_subdir_fits_the_filesystem_limit():
+    result = Downloader._album_subdir({'album_name': 'B' * 300})
+    assert len(result.encode()) <= 255
+
+
+def test_expected_location_fits_every_name(tmp_path):
+    d = _make(tmp_path, organize_by_artist=True, organize_by_album=True)
+    song = {
+        'name': 'Track',
+        'artists': ['A' * 300],
+        'album_artist': 'A' * 300,
+        'album_name': 'B' * 300,
+    }
+    target_dir, _prefix, basename = d._expected_location(
+        song, None, match_case=False
+    )
+    assert all(len(part.encode()) <= 255 for part in target_dir.parts)
+    assert len((basename + '.opus').encode()) <= 255
+
+
+def test_target_location_creates_a_folder_the_filesystem_takes(tmp_path):
+    """The reported failure was ``OSError: [Errno 36] File name too long``
+    when the album folder was made, so the folder has to be creatable."""
+
+    d = _make(tmp_path, organize_by_artist=True, organize_by_album=True)
+    song = {
+        'name': 'Track',
+        'artists': ['Artist'],
+        'album_artist': 'Artist',
+        'album_name': 'B' * 300,
+    }
+    target_dir, _prefix, _basename = d._target_location(song, None)
+    assert target_dir.is_dir()
+    assert all(len(part.encode()) <= 255 for part in target_dir.parts)
 
 
 # ── organize_by_album – existing_filename_for ─────────────────────────────────
