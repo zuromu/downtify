@@ -176,6 +176,12 @@ def _compact_key(name: str) -> str:
     return artist_match_key(name).replace(' ', '')
 
 
+def _contains_words(wanted: str, other: str) -> bool:
+    """Whether one folded name is a whole-word part of the other."""
+
+    return f' {wanted} ' in f' {other} ' or f' {other} ' in f' {wanted} '
+
+
 def _title_key(title: str) -> str:
     text = fold_text(title)
     text = _SAME_SONG_TAG.sub(' ', text)
@@ -259,7 +265,9 @@ class _ArtistMatcher:
         for candidate, other in self._catalog:
             if not other:
                 continue
-            if wanted in other or other in wanted:
+            if min(len(wanted), len(other)) >= 4 and _contains_words(
+                wanted, other
+            ):
                 return candidate
             ratio = SequenceMatcher(None, wanted, other).ratio()
             if ratio > best_ratio:

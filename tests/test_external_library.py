@@ -94,6 +94,18 @@ def test_artist_match_strips_the_and_punctuation():
     assert match_artist('Radiohead', catalog) is None
 
 
+def test_artist_match_requires_whole_words_and_long_enough_names():
+    # A short catalog name must not swallow every artist containing it.
+    assert match_artist('The Smashing Pumpkins', ['-M-']) is None
+    assert match_artist('Queens of the Stone Age', ['Queen']) is None
+    # Exact short names and real word matches still work.
+    assert match_artist('-M-', ['-M-']) == '-M-'
+    assert (
+        match_artist('Bob Marley & The Wailers', ['Bob Marley'])
+        == 'Bob Marley'
+    )
+
+
 @pytest.mark.parametrize(
     ('name', 'catalog', 'expected'),
     [
