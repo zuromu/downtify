@@ -18,6 +18,7 @@ from typing import Iterable, Optional, Sequence
 
 from loguru import logger
 
+from downtify.downloads.naming import _truncate_name_bytes
 from downtify.library.paths import (
     EXTERNAL_LIBRARY_PREFIX,
     SLSKD_LIBRARY_PREFIX,
@@ -124,7 +125,8 @@ def sanitize_playlist_name(name: str) -> str:
     Removes only characters that are illegal in filenames on common
     filesystems while keeping Unicode letters, digits and punctuation
     intact. Collapses runs of whitespace and trims leading/trailing dots
-    and spaces. Returns ``'playlist'`` if nothing is left after
+    and spaces, then shortens the result to fit a single path component
+    (255 bytes). Returns ``'playlist'`` if nothing is left after
     sanitising so we never produce an empty filename.
     """
 
@@ -132,6 +134,7 @@ def sanitize_playlist_name(name: str) -> str:
         return 'playlist'
     cleaned = _PLAYLIST_NAME_INVALID.sub('', name)
     cleaned = re.sub(r'\s+', ' ', cleaned).strip().strip('.').strip()
+    cleaned = _truncate_name_bytes(cleaned)
     return cleaned or 'playlist'
 
 

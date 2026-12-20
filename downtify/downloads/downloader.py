@@ -51,8 +51,8 @@ from downtify.downloads.log import (
 )
 from downtify.downloads.naming import sanitize_file_name
 from downtify.downloads.policy import DownloadPolicyBlocked
+from downtify.library import album_covers, user_folders
 from downtify.library import name_index as library_name_index
-from downtify.library import user_folders
 from downtify.library.catalog import UPGRADE_STAGING_MARKER
 from downtify.library.name_index import AUDIO_EXTENSIONS
 from downtify.library.paths import (
@@ -93,7 +93,6 @@ from downtify.sources.ytdlp import runtime as ytdlp_runtime
 from downtify.sources.ytdlp.cookie_refresh import note_ytdlp_message
 from downtify.sources.ytdlp.cookies import CookiesStore, private_cookiefile
 from downtify.sources.ytdlp.folder import YtdlpFolder
-from downtify.library import album_covers
 from downtify.tagging import cover_sources, cover_variants
 from downtify.tagging import lyrics as lyrics_mod
 from downtify.tagging import replaygain as replaygain_mod
@@ -1649,7 +1648,7 @@ class Downloader:
         # monitor._download_release_track).
         suffix = str(song.get('_output_suffix') or '').strip()
         if suffix:
-            parts[-1] = f'{parts[-1]} ({_sanitize(suffix)})'
+            parts[-1] = _sanitize(f'{parts[-1]} ({_sanitize(suffix)})')
         return parts
 
     def _format_basename(self, song: dict[str, Any]) -> str:

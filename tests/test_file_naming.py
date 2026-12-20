@@ -4,6 +4,7 @@ file name, and for deciding two names are the same on disk."""
 from __future__ import annotations
 
 import ast
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from downtify.downloads import naming as file_naming
 from downtify.downloads.downloader import _sanitize
 from downtify.downloads.naming import file_name_key, sanitize_file_name
+from downtify.playlists.m3u import sanitize_playlist_name
 
 
 @pytest.mark.parametrize(
@@ -89,6 +91,36 @@ def test_the_key_ignores_case_with_casefold():
     assert file_name_key('STRASSE') == file_name_key('straße')
 
 
+def test_sanitize_file_name_truncates_overlong_name_to_path_component():
+    # A Zalgo-style album name: short in characters, over 255 bytes in UTF-8.
+    zalgo = 'S' + ''.join('e\u0327\u0301\u0302\u0303' * 40) + 'mpra'
+    assert len(zalgo) < 255
+    assert len(zalgo.encode('utf-8')) > 255
+
+    name = sanitize_file_name(zalgo)
+
+    assert name
+    assert len(name.encode('utf-8')) <= 240
+    # Truncation must not leave a dangling combining mark at the end.
+    assert not unicodedata.category(name[-1]).startswith('M')
+    # The name is still the same title, just shortened.
+    assert name.startswith('S')
+
+
+def test_sanitize_file_name_truncates_long_ascii_name():
+    name = sanitize_file_name('A' * 300)
+
+    assert len(name) == 240
+    assert len(name.encode('utf-8')) == 240
+
+
+def test_sanitize_playlist_name_truncates_overlong_name():
+    name = sanitize_playlist_name('B' * 300)
+
+    assert len(name.encode('utf-8')) <= 240
+    assert name == 'B' * 240
+
+
 def test_the_module_is_a_leaf():
     """It imports only the standard library: if it imported Downtify code,
     the downloader and the streaming clients could not share it without an
@@ -102,4 +134,4 @@ def test_the_module_is_a_leaf():
         elif isinstance(node, ast.ImportFrom):
             assert node.level == 0
             imported.add(node.module)
-    assert imported == {'__future__', 're'}
+    assert imported == {'__future__', 're', 'unicodedata'}
